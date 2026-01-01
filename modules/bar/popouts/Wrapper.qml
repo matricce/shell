@@ -58,13 +58,13 @@ Item {
     Keys.onEscapePressed: close()
 
     HyprlandFocusGrab {
-        active: root.isDetached
+        active: root.isDetached || root.currentName === "network"
         windows: [QsWindow.window]
         onCleared: root.close()
     }
 
     Binding {
-        when: root.isDetached
+        when: root.isDetached || root.currentName === "network"
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"

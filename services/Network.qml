@@ -11,6 +11,7 @@ Singleton {
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
     property bool wifiEnabled: true
     readonly property bool scanning: rescanProc.running
+    property string wifiInterface: ""
 
     function enableWifi(enabled: bool): void {
         const cmd = enabled ? "on" : "off";
@@ -26,9 +27,21 @@ Singleton {
         rescanProc.running = true;
     }
 
-    function connectToNetwork(ssid: string, password: string): void {
-        // TODO: Implement password
-        connectProc.exec(["nmcli", "conn", "up", ssid]);
+    function connectToNetwork(ssid: string, password: string, properties = {}): void {
+        const conName = ssid;
+        const iface = root.wifiInterface || "wlan0";
+
+        connectProc.exec([
+            "sh", "-c",
+            "nmcli connection delete \"$1\" 2>/dev/null; " +
+            "nmcli connection add type wifi ifname \"$2\" con-name \"$1\" ssid \"$1\" && " +
+            "nmcli connection modify \"$1\" wifi-sec.key-mgmt wpa-psk wifi-sec.psk \"$3\" && " +
+            "nmcli connection up \"$1\"",
+            "--",
+            conName,
+            iface,
+            password
+        ]);
     }
 
     function disconnectFromNetwork(): void {
@@ -99,6 +112,25 @@ Singleton {
 
         stdout: SplitParser {
             onRead: getNetworks.running = true
+        }
+    }
+
+    Process {
+        id: interfaceDetectProc
+        running: true
+        command: ["nmcli", "-t", "-f", "DEVICE,TYPE", "device"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                for (const line of lines) {
+                    const parts = line.split(":");
+                    if (parts.length >= 2 && parts[1] === "wifi") {
+                        root.wifiInterface = parts[0];
+                        console.log("Detected WiFi interface:", root.wifiInterface);
+                        break;
+                    }
+                }
+            }
         }
     }
 
