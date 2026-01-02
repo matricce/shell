@@ -315,7 +315,8 @@ default, you must create it manually.
     },
     "bar": {
         "clock": {
-            "showIcon": true
+            "showIcon": true,
+            "showSeconds": false
         },
         "dragThreshold": 20,
         "entries": [
