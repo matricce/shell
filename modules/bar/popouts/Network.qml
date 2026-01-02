@@ -13,6 +13,7 @@ ColumnLayout {
     id: root
 
     property string connectingToSsid: ""
+    property string promptingSsid: ""
 
     spacing: Appearance.spacing.small
     width: Config.bar.sizes.networkWidth
@@ -30,79 +31,84 @@ ColumnLayout {
         toggle.onToggled: Network.enableWifi(checked)
     }
 
-    StyledText {
-        Layout.topMargin: Appearance.spacing.small
-        Layout.rightMargin: Appearance.padding.small
-        text: qsTr("%1 networks available").arg(Network.networks.length)
-        color: Colours.palette.m3onSurfaceVariant
-        font.pointSize: Appearance.font.size.small
-    }
+    ColumnLayout {
+        visible: root.promptingSsid === ""
+        Layout.fillWidth: true
+        spacing: Appearance.spacing.small
 
-    Repeater {
-        model: ScriptModel {
-            values: [...Network.networks].sort((a, b) => {
-                if (a.active !== b.active)
-                    return b.active - a.active;
-                return b.strength - a.strength;
-            }).slice(0, 8)
+        StyledText {
+            Layout.topMargin: Appearance.spacing.small
+            Layout.rightMargin: Appearance.padding.small
+            text: qsTr("%1 networks available").arg(Network.networks.length)
+            color: Colours.palette.m3onSurfaceVariant
+            font.pointSize: Appearance.font.size.small
         }
 
-        RowLayout {
-            id: networkItem
-
-            required property Network.AccessPoint modelData
-            readonly property bool isConnecting: root.connectingToSsid === modelData.ssid
-            readonly property bool loading: networkItem.isConnecting
-
-            Layout.fillWidth: true
-            Layout.rightMargin: Appearance.padding.small
-            spacing: Appearance.spacing.small
-
-            opacity: 0
-            scale: 0.7
-
-            Component.onCompleted: {
-                opacity = 1;
-                scale = 1;
+        Repeater {
+            model: ScriptModel {
+                values: [...Network.networks].sort((a, b) => {
+                    if (a.active !== b.active)
+                        return b.active - a.active;
+                    return b.strength - a.strength;
+                }).slice(0, 8)
             }
 
-            Behavior on opacity {
-                Anim {}
-            }
+            RowLayout {
+                id: networkItem
 
-            Behavior on scale {
-                Anim {}
-            }
+                required property Network.AccessPoint modelData
+                readonly property bool isConnecting: root.connectingToSsid === modelData.ssid
+                readonly property bool loading: networkItem.isConnecting
 
-            MaterialIcon {
-                text: Icons.getNetworkIcon(networkItem.modelData.strength)
-                color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-            }
-
-            MaterialIcon {
-                visible: networkItem.modelData.isSecure
-                text: "lock"
-                font.pointSize: Appearance.font.size.small
-            }
-
-            StyledText {
-                Layout.leftMargin: Appearance.spacing.small / 2
-                Layout.rightMargin: Appearance.spacing.small / 2
                 Layout.fillWidth: true
-                text: networkItem.modelData.ssid
-                elide: Text.ElideRight
-                font.weight: networkItem.modelData.active ? 500 : 400
-                color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
-            }
+                Layout.rightMargin: Appearance.padding.small
+                spacing: Appearance.spacing.small
 
-            StyledRect {
-                id: connectBtn
+                opacity: 0
+                scale: 0.7
 
-                implicitWidth: implicitHeight
-                implicitHeight: connectIcon.implicitHeight + Appearance.padding.small
+                Component.onCompleted: {
+                    opacity = 1;
+                    scale = 1;
+                }
 
-                radius: Appearance.rounding.full
-                color: Qt.alpha(Colours.palette.m3primary, networkItem.modelData.active ? 1 : 0)
+                Behavior on opacity {
+                    Anim {}
+                }
+
+                Behavior on scale {
+                    Anim {}
+                }
+
+                MaterialIcon {
+                    text: Icons.getNetworkIcon(networkItem.modelData.strength)
+                    color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                }
+
+                MaterialIcon {
+                    visible: networkItem.modelData.isSecure
+                    text: "lock"
+                    font.pointSize: Appearance.font.size.small
+                }
+
+                StyledText {
+                    Layout.leftMargin: Appearance.spacing.small / 2
+                    Layout.rightMargin: Appearance.spacing.small / 2
+                    Layout.fillWidth: true
+                    text: networkItem.modelData.ssid
+                    elide: Text.ElideRight
+                    font.weight: networkItem.modelData.active ? 500 : 400
+                    color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                }
+
+                StyledRect {
+                    id: connectBtn
+
+                    implicitWidth: implicitHeight
+                    implicitHeight: connectIcon.implicitHeight + Appearance.padding.small
+
+                    radius: Appearance.rounding.full
+                    color: Qt.alpha(Colours.palette.m3primary, networkItem.modelData.active ? 1 : 0)
 
                 CircularIndicator {
                     anchors.fill: parent
@@ -117,78 +123,167 @@ ColumnLayout {
                         if (networkItem.modelData.active) {
                             Network.disconnectFromNetwork();
                         } else {
-                            root.connectingToSsid = networkItem.modelData.ssid;
-                            Network.connectToNetwork(networkItem.modelData.ssid, "");
+                            if (networkItem.modelData.isSecure) {
+                                root.promptingSsid = networkItem.modelData.ssid;
+                            } else {
+                                root.connectingToSsid = networkItem.modelData.ssid;
+                                Network.connectToNetwork(networkItem.modelData.ssid, "");
+                            }
                         }
                     }
                 }
 
-                MaterialIcon {
-                    id: connectIcon
+                    MaterialIcon {
+                        id: connectIcon
 
-                    anchors.centerIn: parent
-                    animate: true
-                    text: networkItem.modelData.active ? "link_off" : "link"
-                    color: networkItem.modelData.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                        anchors.centerIn: parent
+                        animate: true
+                        text: networkItem.modelData.active ? "link_off" : "link"
+                        color: networkItem.modelData.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
 
-                    opacity: networkItem.loading ? 0 : 1
+                        opacity: networkItem.loading ? 0 : 1
 
-                    Behavior on opacity {
-                        Anim {}
+                        Behavior on opacity {
+                            Anim {}
+                        }
                     }
                 }
             }
         }
+
+        StyledRect {
+            Layout.topMargin: Appearance.spacing.small
+            Layout.fillWidth: true
+            implicitHeight: rescanBtn.implicitHeight + Appearance.padding.small * 2
+
+            radius: Appearance.rounding.full
+            color: Colours.palette.m3primaryContainer
+
+            StateLayer {
+                color: Colours.palette.m3onPrimaryContainer
+                disabled: Network.scanning || !Network.wifiEnabled
+
+                function onClicked(): void {
+                    Network.rescanWifi();
+                }
+            }
+
+            RowLayout {
+                id: rescanBtn
+
+                anchors.centerIn: parent
+                spacing: Appearance.spacing.small
+                opacity: Network.scanning ? 0 : 1
+
+                MaterialIcon {
+                    id: scanIcon
+
+                    animate: true
+                    text: "wifi_find"
+                    color: Colours.palette.m3onPrimaryContainer
+                }
+
+                StyledText {
+                    text: qsTr("Rescan networks")
+                    color: Colours.palette.m3onPrimaryContainer
+                }
+
+                Behavior on opacity {
+                    Anim {}
+                }
+            }
+
+            CircularIndicator {
+                anchors.centerIn: parent
+                strokeWidth: Appearance.padding.small / 2
+                bgColour: "transparent"
+                implicitHeight: parent.implicitHeight - Appearance.padding.smaller * 2
+                running: Network.scanning
+            }
+        }
     }
 
-    StyledRect {
-        Layout.topMargin: Appearance.spacing.small
+    ColumnLayout {
+        visible: root.promptingSsid !== ""
         Layout.fillWidth: true
-        implicitHeight: rescanBtn.implicitHeight + Appearance.padding.small * 2
+        spacing: Appearance.spacing.small
 
-        radius: Appearance.rounding.full
-        color: Colours.palette.m3primaryContainer
+        StyledText {
+            Layout.topMargin: Appearance.spacing.small
+            text: qsTr("Enter password for %1").arg(root.promptingSsid)
+            font.weight: 500
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
 
-        StateLayer {
-            color: Colours.palette.m3onPrimaryContainer
-            disabled: Network.scanning || !Network.wifiEnabled
+        StyledTextField {
+            id: passwordInput
 
-            function onClicked(): void {
-                Network.rescanWifi();
+            Layout.fillWidth: true
+            echoMode: TextInput.Password
+            placeholderText: qsTr("Password")
+
+            Keys.onReturnPressed: {
+                Network.connectToNetwork(root.promptingSsid, passwordInput.text);
+                root.connectingToSsid = root.promptingSsid;
+                root.promptingSsid = "";
+            }
+
+            Connections {
+                target: root
+                function onPromptingSsidChanged() {
+                    if (root.promptingSsid !== "") {
+                        passwordInput.text = "";
+                        passwordInput.forceActiveFocus();
+                    }
+                }
             }
         }
 
         RowLayout {
-            id: rescanBtn
-
-            anchors.centerIn: parent
+            Layout.fillWidth: true
             spacing: Appearance.spacing.small
-            opacity: Network.scanning ? 0 : 1
 
-            MaterialIcon {
-                id: scanIcon
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: 36
+                color: Colours.palette.m3surfaceVariant
+                radius: Appearance.rounding.full
 
-                animate: true
-                text: "wifi_find"
-                color: Colours.palette.m3onPrimaryContainer
+                StateLayer {
+                    function onClicked() {
+                        root.promptingSsid = "";
+                    }
+                }
+
+                StyledText {
+                    anchors.centerIn: parent
+                    text: qsTr("Cancel")
+                }
             }
 
-            StyledText {
-                text: qsTr("Rescan networks")
-                color: Colours.palette.m3onPrimaryContainer
-            }
+            StyledRect {
+                id: submitBtn
+                Layout.fillWidth: true
+                implicitHeight: 36
+                color: Colours.palette.m3primary
+                radius: Appearance.rounding.full
 
-            Behavior on opacity {
-                Anim {}
-            }
-        }
+                StateLayer {
+                    id: submitState
+                    function onClicked() {
+                        Network.connectToNetwork(root.promptingSsid, passwordInput.text);
+                        root.connectingToSsid = root.promptingSsid;
+                        root.promptingSsid = "";
+                    }
+                }
 
-        CircularIndicator {
-            anchors.centerIn: parent
-            strokeWidth: Appearance.padding.small / 2
-            bgColour: "transparent"
-            implicitHeight: parent.implicitHeight - Appearance.padding.smaller * 2
-            running: Network.scanning
+                StyledText {
+                    anchors.centerIn: parent
+                    text: qsTr("Connect")
+                    color: Colours.palette.m3onPrimary
+                }
+            }
         }
     }
 
